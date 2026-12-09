@@ -2,34 +2,48 @@
 arrivals.py  —  Non-Homogeneous Poisson arrivals into Node 1.
 Owner: B (Kevin)
 
-The arrival rate goes up and down like a wave (busy / quiet), see rate(t).
+Rate: busy/quiet blocks. First half of each cycle at PEAK, second half at BASE.
 
-THINNING (how arrivals are made):
-  1. make a candidate arrival at the busiest (peak) rate
-  2. keep it with chance rate(t) / peak
-  3. if thrown away, try the next one (time keeps moving forward)
+Method (lecture notes 3.4.3-3.4.4, Theorem 3.22, time-change):
+  1. big_lambda(t) = expected arrivals by time t (area under the rate)
+  2. step a rate-1 Poisson clock: s_next = s_now - ln(U)
+  3. convert back to real time: t_next = big_lambda_inv(s_next)
 """
 import math
 from src import config
 
+HALF = config.NHPP_PERIOD / 2
 
-def rate(t: float) -> float:
-    #Arrival rate (pkt/ms) at time t: a wave between BASE and PEAK,
-    #one full up-and-down every NHPP_PERIOD ms.
-    mid = (config.NHPP_BASE_RATE + config.NHPP_PEAK_RATE) / 2
-    amp = (config.NHPP_PEAK_RATE - config.NHPP_BASE_RATE) / 2
-    return mid + amp * math.sin(2 * math.pi * t / config.NHPP_PERIOD)
+
+def rate(t):
+    if (t % config.NHPP_PERIOD) < HALF:
+        return config.NHPP_PEAK_RATE
+    return config.NHPP_BASE_RATE
+
+def big_lambda(t):
+    per_cycle = HALF * (config.NHPP_PEAK_RATE + config.NHPP_BASE_RATE)
+    k, p = divmod(t, config.NHPP_PERIOD)
+    if p < HALF:
+        part = config.NHPP_PEAK_RATE * p
+    else:
+        part = config.NHPP_PEAK_RATE * HALF + config.NHPP_BASE_RATE * (p - HALF)
+    return k * per_cycle + part
+
+def big_lambda_inv(s):
+    per_cycle = HALF * (config.NHPP_PEAK_RATE + config.NHPP_BASE_RATE)
+    k, r = divmod(s, per_cycle)
+    busy = config.NHPP_PEAK_RATE * HALF
+    if r < busy:
+        p = r / config.NHPP_PEAK_RATE
+    else:
+        p = HALF + (r - busy) / config.NHPP_BASE_RATE
+    return k * config.NHPP_PERIOD + p
 
 
 class NHPPArrivals:
     def __init__(self, streams):
         self.g = streams.arrival
-        self.peak = config.NHPP_PEAK_RATE
-
-    def next_arrival(self, t_now: float) -> float:
-        #Time of the next real arrival after t_now (ms).
-        t = t_now
-        while True:
-            t += self.g.exponential(1.0 / self.peak)
-            if self.g.random() <= rate(t) / self.peak:
-                return t
+    def next_arrival(self, t_now):
+        u = 1.0 - self.g.random()
+        s = big_lambda(t_now) - math.log(u)
+        return big_lambda_inv(s)
