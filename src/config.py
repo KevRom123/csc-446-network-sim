@@ -8,15 +8,14 @@ Time unit everywhere: MILLISECONDS (ms).
 # ---------------- Run settings ----------------
 N_REPS = 8                 # independent replications
 RUN_LENGTH = 48_000.0      # ms of data AFTER warm-up (48 s)
-WARMUP = 5_000.0           # ms -- PLACEHOLDER, replace with Welch result (warmup.py)
+WARMUP = 15_000.0          # ms, from Welch's method (see output/welch.png)
 BASE_SEED = 446            # rep r uses seeds derived from BASE_SEED + r
 
 # ---------------- Arrivals (Node 1, NHPP) ----------------
 # DECIDE ON DAY 1. Keep peak rate < 0.75 pkt/ms (Node 1 max = 3 servers / 4 ms).
 NHPP_BASE_RATE = 0.40      # pkt/ms, off-peak
 NHPP_PEAK_RATE = 0.65      # pkt/ms, peak
-NHPP_PERIOD = 20_000.0     # ms, one compressed "day" cycle
-
+NHPP_PERIOD = 24_000.0     # ms, one wave; 48 s window = exactly 2 waves
 # ---------------- Nodes ----------------
 # Node ids: 1 Ingress, 2 DPI, 3 Load Balancer, 4 Cluster A, 5 Cluster B,
 #           6 Quarantine, 7 Database, 8 Sink
