@@ -5,7 +5,7 @@ Discrete-event simulation of a 7-node packet processing network, built from scra
 ## Team & ownership
 | Person | Files |
 |---|---|
-| A — | `engine.py`, `nodes.py` |
+| A — Ethan | `engine.py`, `nodes.py` |
 | B — | `distributions.py`, `arrivals.py`, `warmup.py` |
 | C — | `analysis.py`, `experiments.py` |
 | All | `config.py`, `interfaces.py` (change only after telling the group) |
