@@ -5,13 +5,12 @@ Owner: B (Kevin)
 Steps:
   1. Run R pilot reps from EMPTY, record latency over time.
   2. Average across reps -> one curve.
-  3. Smooth it with a moving average (window = about one arrival wave).
+  3. Smooth it with a moving average (window = 5 slots each side, about 5 s).  
   4. Warm-up = where the smoothed curve goes flat.
 Put the chosen value into config.WARMUP.
 Method: Welch's procedure (Law & Kelton, Simulation Modeling and Analysis).
 """
 import numpy as np
-from src import config
 from src.engine import run_replication
 
 BIN = 500.0
@@ -64,7 +63,7 @@ def plot_welch(avg, smooth, w, out_path="output/welch.png", cutoff_ms=None):
 
 if __name__ == "__main__":
     import sys
-    w = int(config.NHPP_PERIOD / BIN / 2)
+    w = 5
     print(f"running pilot reps (w = {w} slots)...")
     Y = pilot_runs()
     avg, smooth = welch(Y, w)

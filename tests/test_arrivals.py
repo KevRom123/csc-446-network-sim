@@ -1,5 +1,5 @@
 """
-test_arrivals.py  —  checks NHPP thinning against the rate function.
+test_arrivals.py  —  checks NHPP arrivals against the rate function.
 Owner: B (Kevin)
 
 Run from repo root:
@@ -10,52 +10,59 @@ import sys
 import numpy as np
 
 from src import config
-from src.arrivals import NHPPArrivals, rate
+from src.arrivals import NHPPArrivals, rate, big_lambda, big_lambda_inv, peak_times
 from src.distributions import Streams
 
-T = 10 * config.NHPP_PERIOD     # 10 full cycles
-BIN = 500.0                     # ms per bin
+REPS = 50
+END = config.WARMUP + config.RUN_LENGTH
 
 
-def make_arrivals(seed=1):
+def make_arrivals(seed):
     arr = NHPPArrivals(Streams(seed))
     times, t = [], 0.0
     while True:
         t = arr.next_arrival(t)
-        if t > T:
+        if t > END:
             return np.array(times)
         times.append(t)
 
 
-def test_total_count():
-    """Over whole cycles, average rate = middle of the wave."""
-    times = make_arrivals()
-    mid = (config.NHPP_BASE_RATE + config.NHPP_PEAK_RATE) / 2
-    assert abs(len(times) / T - mid) / mid < 0.02, (len(times) / T, mid)
+def test_inverse():
+    """big_lambda_inv undoes big_lambda."""
+    for t in np.linspace(0, END, 1000):
+        assert abs(big_lambda_inv(big_lambda(t)) - t) < 1e-6
 
 
-def test_follows_wave():
-    """Arrivals per bin should track rate(t)."""
-    times = make_arrivals()
-    edges = np.arange(0, T + BIN, BIN)
-    counts, _ = np.histogram(times, edges)
-    mids = (edges[:-1] + edges[1:]) / 2
-    expected = np.array([rate(m) for m in mids]) * BIN
-    assert np.corrcoef(counts, expected)[0, 1] > 0.8
+def test_counts_per_block():
+    """Average arrivals in each 16 s block of the run = rate x 16 s (within 2%)."""
+    a, b = peak_times()
+    blocks = [(config.WARMUP, a), (a, b), (b, END)]
+    counts = np.zeros(3)
+    for r in range(REPS):
+        times = make_arrivals(r)
+        for i, (lo, hi) in enumerate(blocks):
+            counts[i] += ((times >= lo) & (times < hi)).sum()
+    counts /= REPS
+    for (lo, hi), c in zip(blocks, counts):
+        expected = rate(lo) * (hi - lo)
+        assert abs(c - expected) / expected < 0.02, (lo, hi, c, expected)
 
 
-def plot(path="output/arrival_rate.png"):
+def plot(path="output/arrival_rate.png", bin_ms=1000.0):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    times = make_arrivals()
-    edges = np.arange(0, 2 * config.NHPP_PERIOD + BIN, BIN)
-    counts, _ = np.histogram(times, edges)
+    edges = np.arange(0, END + bin_ms, bin_ms)
+    counts = np.zeros(len(edges) - 1)
+    for r in range(REPS):
+        c, _ = np.histogram(make_arrivals(r), edges)
+        counts += c
     mids = (edges[:-1] + edges[1:]) / 2
     plt.figure(figsize=(9, 4))
-    plt.bar(mids, counts / BIN, width=BIN, alpha=0.5, label="simulated")
-    plt.plot(mids, [rate(m) for m in mids], "r", lw=2, label="rate(t)")
-    plt.xlabel("time (ms)")
+    plt.bar(mids / 1000, counts / REPS / bin_ms, width=bin_ms / 1000, alpha=0.5, label="simulated (avg of 50 runs)")
+    plt.plot(mids / 1000, [rate(m) for m in mids], "r", lw=2, label="rate(t)")
+    plt.axvline(config.WARMUP / 1000, ls="--", color="k", label="end of warm-up")
+    plt.xlabel("time (s)")
     plt.ylabel("arrivals per ms")
     plt.legend()
     plt.tight_layout()
@@ -64,9 +71,9 @@ def plot(path="output/arrival_rate.png"):
 
 
 if __name__ == "__main__":
-    test_total_count()
-    print("PASS  test_total_count")
-    test_follows_wave()
-    print("PASS  test_follows_wave")
+    test_inverse()
+    print("PASS  test_inverse")
+    test_counts_per_block()
+    print("PASS  test_counts_per_block")
     if "--plot" in sys.argv:
         plot()

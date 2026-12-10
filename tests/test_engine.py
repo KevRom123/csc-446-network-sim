@@ -99,10 +99,10 @@ def test_blocking_node3():
     nodes_mod.Node.arrive = checked_arrive
     try:
         _, blocked = run_replication(0, config.BASE_SEED, sizes_override={3: 1},
-                                     node3_capacity=K, run_length=20_000.0)
+                                     node3_capacity=K, run_length=config.PEAK_START)
     finally:
         nodes_mod.Node.arrive = orig_arrive
-    _, free = run_replication(0, config.BASE_SEED, run_length=20_000.0)
+    _, free = run_replication(0, config.BASE_SEED, run_length=config.PEAK_START)
     b = {r[COL["node"]]: r for r in blocked}
     f = {r[COL["node"]]: r for r in free}
 
