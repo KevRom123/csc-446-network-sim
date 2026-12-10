@@ -47,6 +47,50 @@ python -m src.warmup 15
 - **Node 1 log-normal:** the spec gives µ = 4.0 ms and σ = 1.2 ms but doesn't say exactly what they mean. We read them as an average of 4 ms with a spread of 1.2 ms, because they're given in ms. The other reading would make Node 1 take about 112 ms per packet, far slower than every other node
 - **Node 6 blocking:** the spec lists Node 6 (Security Quarantine) as a node that Node 3 can block, but it also says, and the diagram shows, that Node 6 sends its packets to Node 7. Node 3 can block Node 2, because Node 2 feeds into Node 3. It can't block Node 6, because Node 6 doesn't feed into Node 3. We followed the routing, so Node 6 is never blocked
 
+## Part A — Engine & network (Ethan)
+
+### engine.py
+**Goal:** run the simulation: move time forward and make things happen in the right order.
+
+**Why:** a discrete-event simulation only changes at events (a packet arrives, a service finishes). Jumping from one event to the next is what makes the model fast and exact; nothing happens in between.
+
+**How it fits with the rest:** it builds the network from `nodes.py`, gets random numbers from B's `Streams` and `NHPPArrivals`, and returns rows in the CSV format from `interfaces.py` for C's `experiments.py` and `analysis.py`.
+
+**How:**
+- `EventList`: a list of future events sorted by time (a heap). Ties at the same time run in the order they were scheduled
+- `run_replication(rep, seed)`: one full run. Builds Nodes 1–7 and the Sink, schedules the first arrival, runs the 15 s warm-up, clears all statistics (packets already in the network stay), then runs the 48 s measurement window
+- `sizes_override`: changes the number of servers at any node, e.g. `{4: 7}`, for the Part 3 upgrade designs
+- `warmup` / `run_length`: optional, used by the Welch pilot runs (`warmup=0`)
+- Returns one row per packet that left the network during the 48 s window (so rows ÷ 48,000 ms = throughput), and one row of statistics per node
+- `python -m src.engine` runs one replication and prints each node's statistics
+
+### nodes.py
+**Goal:** model each node as a queue with servers, send packets along the right routes, and handle Node 3's full-buffer blocking.
+
+**Why:** each node in the spec is a multi-server queue (G/G/s, M/M/s, M/G/s/K, M/G/1). Node 3 has a limited buffer (K = 15), so when it is full the node feeding it has to wait. The spec asks us to model this ("manufacturing blocking") and to watch its effect on Node 2.
+
+**How it fits with the rest:** server counts, K, and routing probabilities come from `config.py`; service times and routing draws come from B's `Streams`.
+
+**How:**
+- `Node`: one first-come-first-served queue with `s` servers. A packet that arrives starts service if a server is free, otherwise it waits in the queue
+- Routing: 1 → 2; 2 → 3 (90%) or 6 (10%); 3 → 4 (60%) or 5 (40%); 4, 5, 6 → 7; 7 → Sink (Node 8)
+- **Blocking (Node 2 → Node 3):** if a Node 2 server finishes but Node 3 already holds K = 15 packets, the server keeps the packet and stays occupied, but isn't working. It joins a first-come-first-served line of blocked servers. When a packet leaves Node 3, Node 3 first moves its own next queued packet into service, then the longest-blocked Node 2 server sends its packet and is free to start its next one
+- `Sink`: records each packet's exit time to get its end-to-end latency
+- `build_network()`: creates Nodes 1–7 and the Sink and connects them
+
+**Statistics (all measured over the 48 s window only):**
+- L: average number in the node (waiting + in service + blocked); Lq: average number waiting
+- W: average time in the node per packet, from arriving to actually moving on, so it includes time spent blocked. This is what makes L = λW hold at Node 2
+- Utilization: fraction of time servers are working. Blocked time is not counted as working; it's reported separately as `blocked_frac`
+- Node 3 `block_prob`: fraction of packets sent from Node 2 that found Node 3 full
+
+**Tested:** `tests/test_engine.py`:
+- A single node with random (Poisson) arrivals and exponential service matches the M/M/c formulas (L within 5%)
+- L = λW holds at all 7 nodes (within 3%)
+- Routing splits match `config.py`, and every packet takes a valid path
+- The same seed gives exactly the same results (needed for CRN in Part 3)
+- Forced blocking (1 server at Node 3, K = 3): Node 3 never holds more than K, Node 2 servers spend time blocked, Node 6 is never blocked, and L = λW still holds at Node 2
+
 ## Part B — Inputs & warm-up (Kevin)
 
 ### distributions.py
