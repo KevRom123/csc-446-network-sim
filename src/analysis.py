@@ -10,8 +10,10 @@ from scipy import stats
 from src.interfaces import PACKETS_CSV_COLUMNS, NODE_STATS_CSV_COLUMNS
 
 
+# fake CSVs are no longer needed
+"""
 def make_fake_csvs(out_dir="output", n_reps=8, seed=0):
-    """Fake data in the agreed format, so analysis code works before the engine does."""
+    #Fake data in the agreed format, so analysis code works before the engine does
     g = np.random.default_rng(seed)
     pk, ns = [], []
     for r in range(n_reps):
@@ -28,20 +30,59 @@ def make_fake_csvs(out_dir="output", n_reps=8, seed=0):
     pd.DataFrame(pk, columns=PACKETS_CSV_COLUMNS).to_csv(f"{out_dir}/packets.csv", index=False)
     pd.DataFrame(ns, columns=NODE_STATS_CSV_COLUMNS).to_csv(f"{out_dir}/node_stats.csv", index=False)
 
+"""
 
 def ci95(values) -> tuple[float, float]:
-    """Mean and half-width of 95% t-CI across replications. TODO(C)."""
-    raise NotImplementedError
+    """Mean and half-width of 95% t-ConfidenceInterval across replications. TODO(C)."""
+
+    alpha = 0.05 # because 1 - 0.95 == 0.05
+    n = len(values)
+    df = n-1
+    crit_val = stats.t.ppf(1-alpha / 2, df)
+
+    sample_mean = sum(values) / n
+    sample_std_dev = np.std(values)
+
+    standard_error = sample_std_dev / (n ** 0.5)
+
+    half_width = crit_val * standard_error
+
+    return (sample_mean, half_width)
 
 
 def throughput(packets: pd.DataFrame, run_length: float) -> pd.Series:
     """Completed packets per ms, one value per rep. TODO(C)."""
-    raise NotImplementedError
+    
+    # len(packets_rows) / run_length = throughput
+    return len(packets)/run_length
+    
 
 
 def latency_stats(packets: pd.DataFrame) -> pd.DataFrame:
     """Per rep: mean latency and 99th percentile. TODO(C)."""
-    raise NotImplementedError
+    data = {"rep": [],
+            "mean_latency": [],
+            "99th_percentile_latency": []}
+    for rep_num in range(0, 8):
+        data["rep"].append(rep_num)
+        lo_packets_for_this_rep = packets.loc[packets['rep'] == rep_num, 'latency'].tolist()
+        
+        #mean_latency = packets[packets['rep'] == rep_num]['latency'].mean()
+        #print(f"mean_latency={mean_latency}")
+        #raise NotImplementedError
+        """
+        n = (packets['rep']==0).sum()
+        r = np.ceil(0.99 * (n - 1) + 1)
+        if r > n - 1:
+            raise ValueError("r is too big and this will cause a problem with indexing the 99th percentile")
+        """
+        mean_latency = sum(lo_packets_for_this_rep) / len(lo_packets_for_this_rep)
+        percentile_latency = lo_packets_for_this_rep.quantile(0.99)
+        data["mean_latency"].append(mean_latency)
+        data["99th_percentile"].append(percentile_latency)
+    latency_df = pd.DataFrame(data)
+    return latency_df
+
 
 
 def littles_law_table(node_stats: pd.DataFrame) -> pd.DataFrame:
