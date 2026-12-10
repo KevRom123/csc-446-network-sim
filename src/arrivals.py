@@ -2,7 +2,10 @@
 arrivals.py  —  Non-Homogeneous Poisson arrivals into Node 1.
 Owner: B (Kevin)
 
-Rate: busy/quiet blocks. First half of each cycle at PEAK, second half at BASE.
+Rate: one compressed peak hour (per the prof): modest -> high -> modest.
+  - warm-up + first 16 s of the run: modest
+  - next 16 s: peak
+  - rest: modest
 
 Method (lecture notes 3.4.3-3.4.4, Theorem 3.22, time-change):
   1. big_lambda(t) = expected arrivals by time t (area under the rate)
@@ -12,37 +15,45 @@ Method (lecture notes 3.4.3-3.4.4, Theorem 3.22, time-change):
 import math
 from src import config
 
-HALF = config.NHPP_PERIOD / 2
+
+def peak_times():
+    start = config.WARMUP + config.PEAK_START
+    return start, start + config.PEAK_LENGTH
 
 
 def rate(t):
-    if (t % config.NHPP_PERIOD) < HALF:
+    a, b = peak_times()
+    if a <= t < b:
         return config.NHPP_PEAK_RATE
     return config.NHPP_BASE_RATE
 
+
 def big_lambda(t):
-    per_cycle = HALF * (config.NHPP_PEAK_RATE + config.NHPP_BASE_RATE)
-    k, p = divmod(t, config.NHPP_PERIOD)
-    if p < HALF:
-        part = config.NHPP_PEAK_RATE * p
-    else:
-        part = config.NHPP_PEAK_RATE * HALF + config.NHPP_BASE_RATE * (p - HALF)
-    return k * per_cycle + part
+    a, b = peak_times()
+    lo, hi = config.NHPP_BASE_RATE, config.NHPP_PEAK_RATE
+    if t < a:
+        return lo * t
+    if t < b:
+        return lo * a + hi * (t - a)
+    return lo * a + hi * (b - a) + lo * (t - b)
+
 
 def big_lambda_inv(s):
-    per_cycle = HALF * (config.NHPP_PEAK_RATE + config.NHPP_BASE_RATE)
-    k, r = divmod(s, per_cycle)
-    busy = config.NHPP_PEAK_RATE * HALF
-    if r < busy:
-        p = r / config.NHPP_PEAK_RATE
-    else:
-        p = HALF + (r - busy) / config.NHPP_BASE_RATE
-    return k * config.NHPP_PERIOD + p
+    a, b = peak_times()
+    lo, hi = config.NHPP_BASE_RATE, config.NHPP_PEAK_RATE
+    s_a = lo * a
+    s_b = s_a + hi * (b - a)
+    if s < s_a:
+        return s / lo
+    if s < s_b:
+        return a + (s - s_a) / hi
+    return b + (s - s_b) / lo
 
 
 class NHPPArrivals:
     def __init__(self, streams):
         self.g = streams.arrival
+
     def next_arrival(self, t_now):
         u = 1.0 - self.g.random()
         s = big_lambda(t_now) - math.log(u)

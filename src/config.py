@@ -12,10 +12,12 @@ WARMUP = 15_000.0          # ms, from Welch's method (see output/welch.png)
 BASE_SEED = 446            # rep r uses seeds derived from BASE_SEED + r
 
 # ---------------- Arrivals (Node 1, NHPP) ----------------
-# DECIDE ON DAY 1. Keep peak rate < 0.75 pkt/ms (Node 1 max = 3 servers / 4 ms).
-NHPP_BASE_RATE = 0.40      # pkt/ms, off-peak
+# Per the prof: the 48 s run is one compressed peak hour, modest -> high -> modest.
+# Keep peak rate < 0.75 pkt/ms (Node 1 max = 3 servers / 4 ms).
+NHPP_BASE_RATE = 0.40      # pkt/ms, modest (warm-up, before and after the peak)
 NHPP_PEAK_RATE = 0.65      # pkt/ms, peak
-NHPP_PERIOD = 24_000.0     # ms, one wave; 48 s window = exactly 2 waves
+PEAK_START = 16_000.0      # ms after warm-up ends (so 16 s modest first)
+PEAK_LENGTH = 16_000.0     # ms (then 16 s modest after)
 # ---------------- Nodes ----------------
 # Node ids: 1 Ingress, 2 DPI, 3 Load Balancer, 4 Cluster A, 5 Cluster B,
 #           6 Quarantine, 7 Database, 8 Sink
