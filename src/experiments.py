@@ -73,7 +73,7 @@ def run_part2():
     packets_dataframe = pd.read_csv("output/packets.csv")
 
 
-    #node_stats_dataframe = pd.read_csv("output/node_stats.csv")
+    node_stats_dataframe = pd.read_csv("output/node_stats.csv")
 
     #raise NotImplementedError
     print("PART 2 stats:")
@@ -81,7 +81,11 @@ def run_part2():
     print(f"throughput={analysis.throughput(packets_dataframe, config.RUN_LENGTH)} completed packets per ms on average")
     print()
     print(f"latency_stats:\n{analysis.latency_stats(packets_dataframe)}")
-    
+    print()
+    print(f"avg_node_util:\n{analysis.avg_node_util(node_stats_dataframe)}")
+    print()
+    print(f"avg_queue_length_and_block_prob:\n{analysis.avg_queue_length_and_block_prob(node_stats_dataframe)}")
+        
 
 def run_part3():
     """TODO(C): each design, SAME seeds per rep (CRN) -> paired t-tests vs proposal."""

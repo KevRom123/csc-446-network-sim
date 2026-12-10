@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 from src.interfaces import PACKETS_CSV_COLUMNS, NODE_STATS_CSV_COLUMNS
-
+import warnings
 
 # fake CSVs are no longer needed
 """
@@ -57,7 +57,6 @@ def throughput(packets: pd.DataFrame, run_length: float) -> pd.Series:
     return len(packets)/run_length
     
 
-
 def latency_stats(packets: pd.DataFrame) -> pd.DataFrame:
     """Per rep: mean latency and 99th percentile. TODO(C)."""
     data = {"rep": [],
@@ -83,7 +82,34 @@ def latency_stats(packets: pd.DataFrame) -> pd.DataFrame:
     latency_df = pd.DataFrame(data)
     return latency_df
 
+def avg_node_util(node_stats: pd.DataFrame) -> pd.DataFrame:
+    """per node utilization"""
+    data = {"node": [],
+            "avg_util": []}
+    for node_num in range(1, 8):
+        lo_util_for_this_node = node_stats.loc[node_stats['node'] == node_num, 'utilization'].tolist()
+        cur_avg = sum(lo_util_for_this_node) / len(lo_util_for_this_node)
+        data["node"].append(node_num)
+        data["avg_util"].append(cur_avg)
+    avg_df = pd.DataFrame(data)
+    return avg_df
 
+def avg_queue_length_and_block_prob(node_stats: pd.DataFrame) -> pd.DataFrame:
+    """this is only at node 3!!"""
+    data = {"node": [3],
+            "avg_lq": [],
+            "avg_block_prob" : []}
+    node_num = 3#for node_num in range(3, 4):
+
+    lo_lq_for_this_node = node_stats.loc[node_stats['node'] == node_num, 'Lq'].tolist()
+    lo_block_prob_for_this_node = node_stats.loc[node_stats['node'] == node_num, 'block_prob'].tolist()
+    cur_avg_lq = sum(lo_lq_for_this_node) / len(lo_lq_for_this_node)
+    cur_avg_bp = sum(lo_block_prob_for_this_node) / len(lo_block_prob_for_this_node)
+    #data["node"].append(node_num)
+    data["avg_lq"].append(cur_avg_lq)
+    data["avg_block_prob"].append(cur_avg_bp)
+    avg_df = pd.DataFrame(data)
+    return avg_df
 
 def littles_law_table(node_stats: pd.DataFrame) -> pd.DataFrame:
     """Per node: L vs lambda*W, with CIs. TODO(C). Discuss Node 2 in the report."""
