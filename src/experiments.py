@@ -77,9 +77,10 @@ def run_part2():
 
     #raise NotImplementedError
     print("PART 2 stats:")
+    print()
     print(f"throughput={analysis.throughput(packets_dataframe, config.RUN_LENGTH)} completed packets per ms on average")
-
-    print(f"latency_stats={analysis.latency_stats(packets_dataframe)}")
+    print()
+    print(f"latency_stats:\n{analysis.latency_stats(packets_dataframe)}")
     
 
 def run_part3():

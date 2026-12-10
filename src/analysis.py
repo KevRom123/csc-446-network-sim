@@ -61,8 +61,8 @@ def throughput(packets: pd.DataFrame, run_length: float) -> pd.Series:
 def latency_stats(packets: pd.DataFrame) -> pd.DataFrame:
     """Per rep: mean latency and 99th percentile. TODO(C)."""
     data = {"rep": [],
-            "mean_latency": [],
-            "99th_percentile_latency": []}
+            "mean": [],
+            "99th_prcntl": []}
     for rep_num in range(0, 8):
         data["rep"].append(rep_num)
         lo_packets_for_this_rep = packets.loc[packets['rep'] == rep_num, 'latency'].tolist()
@@ -77,9 +77,9 @@ def latency_stats(packets: pd.DataFrame) -> pd.DataFrame:
             raise ValueError("r is too big and this will cause a problem with indexing the 99th percentile")
         """
         mean_latency = sum(lo_packets_for_this_rep) / len(lo_packets_for_this_rep)
-        percentile_latency = lo_packets_for_this_rep.quantile(0.99)
-        data["mean_latency"].append(mean_latency)
-        data["99th_percentile"].append(percentile_latency)
+        percentile_latency = np.percentile(lo_packets_for_this_rep, 0.99) #lo_packets_for_this_rep.quantile(0.99)
+        data["mean"].append(mean_latency)
+        data["99th_prcntl"].append(percentile_latency)
     latency_df = pd.DataFrame(data)
     return latency_df
 
