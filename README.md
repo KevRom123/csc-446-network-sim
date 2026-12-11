@@ -7,7 +7,7 @@ Discrete-event simulation of a 7-node packet processing network, built from scra
 |---|---|
 | A — Ethan | `engine.py`, `nodes.py` |
 | B — Kevin | `distributions.py`, `arrivals.py`, `warmup.py` |
-| C — | `analysis.py`, `experiments.py` |
+| C — Matthew | `analysis.py`, `experiments.py` |
 | All | `config.py`, `interfaces.py` (change only after telling the group) |
 
 ## AI use
