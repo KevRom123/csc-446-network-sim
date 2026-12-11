@@ -106,6 +106,14 @@ def avg_node_util(node_stats: pd.DataFrame) -> pd.DataFrame:
     avg_df = pd.DataFrame(data)
     return avg_df
 
+def node_metric_ci(node_stats: pd.DataFrame, column: str) -> pd.DataFrame:
+    """Per node: mean and 95% CI of `column`, computed across replications."""
+    rows = []
+    for node, grp in node_stats.groupby("node"):
+        lo, hi = return_actual_interval(grp[column].tolist())
+        rows.append({"node": node, "mean": grp[column].mean(), "ci_low": lo, "ci_high": hi})
+    return pd.DataFrame(rows)
+
 def avg_queue_length_and_block_prob(node_stats: pd.DataFrame) -> pd.DataFrame:
     """this is only at node 3!!"""
     data = {"node": [3],
@@ -123,33 +131,31 @@ def avg_queue_length_and_block_prob(node_stats: pd.DataFrame) -> pd.DataFrame:
     avg_df = pd.DataFrame(data)
     return avg_df
 
-def littles_law_table(node_stats: pd.DataFrame) -> pd.DataFrame:
-    """Per node: L vs lambda*W, with CIs. TODO(C). Discuss Node 2 in the report."""
-    data = {"node": [],
-            "L": [],
-            "lambda*W": [] }
+def littles_law_table(node_stats):
+    lambda_df = node_stats.copy()
     
-    for node_num in range(1, 8):
-        base_L_df = node_stats.loc[node_stats['node'] == node_num, 'L']
-        cur_avg_L = base_L_df.mean()
-        data['L'].append(cur_avg_L)
-        node_stats['lambda*W']=node_stats['lambda']*node_stats['W']
-        #cur_avg_lambda_times_W = node_stats['result'].mean()
+    lambda_df["lambda*W"] = lambda_df["lambda"]*lambda_df["W"]
+    return lambda_df.groupby("node")[["L", "lambda*W"]].mean()
 
-        #data['lambda*W'].append(cur_avg_lambda_times_W)
-        
-        #data["node"].append(node_num)
-        littles_law_df = node_stats.groupby('node')[['L','lambda*W']].mean()
-
-    
-    return littles_law_df
-
-
-def paired_t(design_a, design_b) -> dict:
+def paired_t(design_a, design_b, alpha=0.05) -> dict:
     """
-    CRN comparison of two designs (same seeds per rep).
-    Differences d_r = a_r - b_r -> CI on mean difference.
-    If CI excludes 0 -> designs differ. TODO(C).
+    CRN comparison. d_r = a_r - b_r per rep -> t-interval on mean difference.
+    Negative mean_diff means A is lower (better, for latency) than B.
     """
-
-    raise NotImplementedError
+    a = np.asarray(design_a, dtype=float)
+    b = np.asarray(design_b, dtype=float)
+    if a.shape != b.shape:
+        raise ValueError("designs must have the same number of reps, aligned by rep")
+    d = a - b
+    mean_d, half = ci95(d.tolist())
+    lo, hi = mean_d - half, mean_d + half
+    t_stat, p_val = stats.ttest_rel(a, b)
+    return {
+        "mean_diff": mean_d,
+        "half_width": half,
+        "ci_low": lo,
+        "ci_high": hi,
+        "significant": not (lo <= 0 <= hi),   # CI excludes 0
+        "t": float(t_stat),
+        "p": float(p_val),
+    }

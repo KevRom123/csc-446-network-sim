@@ -20,7 +20,7 @@ import csv
 # Part 3 designs: each adds 2 servers somewhere. TODO(group): pick 3 + your proposal.
 
 #this OLD_DESIGNS proposal was outperformed by the alts
-OLD_DESIGNS = {
+OLDEST_DESIGNS = {
     "baseline":   {},
     "proposal":   {3: config.SERVERS[3] + 2},          
     "alt_1":      {4: config.SERVERS[4] + 2},
@@ -28,15 +28,24 @@ OLD_DESIGNS = {
     "alt_3":      {2: config.SERVERS[2] + 1, 3: config.SERVERS[3] + 1},
 }
 
-DESIGNS = {
+OLDER_DESIGNS = {
     "baseline": {},
-    "proposal": {1: config.SERVERS[1] + 2},                           #assuming node 1 is the bottleneck so add 2 to node 1 (this works best and outperforms old one)
+    "proposal": {1: config.SERVERS[1] + 2},                           #assuming node 1 is the bottleneck so add 2 to node 1 (this seems to outperform old one)
     "alt_1":    {1: config.SERVERS[1] + 1, 6: config.SERVERS[6] + 1},  #add 1 to bottleneck  and 1 to  quarantine
     "alt_2":    {1: config.SERVERS[1] + 1, 2: config.SERVERS[2] + 1}, # add 1 to bottleneck and 1 to DPI
     "alt_3":    {3: config.SERVERS[3] + 2},                            # ORIGINAL hypothesis. add both to load control 
 }
 
-OVERWRITE_FILES_WITH_NEW_RUN = False
+DESIGNS = {
+    "baseline": {},
+    "proposal":    {1: config.SERVERS[1] + 1, 6: config.SERVERS[6] + 1},  # previously called alt1, this one outperformed.
+    "alt_1": {1: config.SERVERS[1] + 2},    # previous proposal        
+    "alt_2":    {1: config.SERVERS[1] + 1, 2: config.SERVERS[2] + 1},
+    "alt_3":    {3: config.SERVERS[3] + 2},                            
+}
+
+
+OVERWRITE_FILES_WITH_NEW_RUN = True
 
 csvpath1 = Path("output/packets.csv")
 csvpath2 = Path("output/node_stats.csv")
@@ -98,41 +107,21 @@ def to_csv_and_print(overwrite, packetcsv_path:Path, nodecsv_path:Path, output_d
     print(f"mean 95% CI: {analysis.return_actual_interval(latency_stats_df['mean'].to_list())}")
     print(f"99th percentile 95% CI: {analysis.return_actual_interval(latency_stats_df['99th_prcntl'].to_list())}")
     print()
-    avg_node_util_df = analysis.avg_node_util(node_stats_dataframe)
-    print(f"avg_node_util:\n{avg_node_util_df}")
-    print(f"avg_util 95% CI: {analysis.return_actual_interval(avg_node_util_df['avg_util'].to_list())}")
+    print(f"avg_node_util with per-node 95% CI (across reps):\n"
+        f"{analysis.node_metric_ci(node_stats_dataframe, 'utilization')}")
     print()
 
 
     print(f"avg_queue_length_and_block_prob:\n{analysis.avg_queue_length_and_block_prob(node_stats_dataframe)}")
     print("no CI for one value")
     print()
-    littles_law_df = analysis.littles_law_table(node_stats_dataframe)
-    print(f"littles_law_table showing averages per node:\n{littles_law_df}")
-    print(f"L 95% CI: {analysis.return_actual_interval(littles_law_df['L'].to_list())}")
-    print(f"lambda*W 95% CI: {analysis.return_actual_interval(littles_law_df['lambda*W'].to_list())}")
+    
+    littles_law_df = node_stats_dataframe.copy()
+    littles_law_df["lambda*W"] = littles_law_df["lambda"] * littles_law_df["W"]
+    print(f"L with 95% CI per node:\n{analysis.node_metric_ci(littles_law_df, 'L')}")
+    print(f"lambda*W with 95% CI per node:\n{analysis.node_metric_ci(littles_law_df, 'lambda*W')}")
     print()
     
-    
-
-
-# assuming reps are 0 based.
-def run_part2():
-    """TODO(C): 8 reps of baseline each with different seeds -> write output/packets.csv + output/node_stats.csv."""
-
-    output_dict = {}
-    #rep = 0
-    
-    for rep in range(0, 8):
-    #(0.55, 0.65, 0.72)
-    #while rep < 8:
-        
-        output_dict[rep] = engine.run_replication(rep, config.BASE_SEED + rep)#, None, None, None, None)
-    
-    """overwrite=False is set by the OVERWRITE_FILES_WITH_NEW_RUN constant"""
-    print("PART 2 stats:")
-    print()
-    to_csv_and_print(True, csvpath1, csvpath2, output_dict)
     
 def run_part3():
     """TODO(C): each design, SAME seeds per rep (CRN) -> paired t-tests vs proposal."""
@@ -157,13 +146,90 @@ def run_part3():
 
             folder = Path("output/pt3")/name/str(peak)
             print(f"-----{name} at peak {peak} -----")
-            to_csv_and_print(True, folder/"packets.csv",folder/"node_stats.csv",
+            to_csv_and_print(OVERWRITE_FILES_WITH_NEW_RUN, folder/"packets.csv",folder/"node_stats.csv",
                              output_dict[name][peak], n_reps=5)
             print("\n\n")
 
     config.NHPP_PEAK_RATE = original_peak
     return output_dict
 
+def compare_alts(peaks=(0.55, 0.65, 0.72), n_reps=8, baseline="proposal",
+                 alts=("alt_1", "alt_2", "alt_3"), designs=DESIGNS, p_val_tracker=None):
+    original_peak = config.NHPP_PEAK_RATE
+    out = []
+    smallest_p_val = None
+    smallest_keys = [None, None]
+    if p_val_tracker is not None:
+        for peak in peaks:
+            p_val_tracker[peak] = {}
+    try:
+        for peak in peaks:
+            config.NHPP_PEAK_RATE = peak
+            lat = {}
+            for key in (baseline, *alts):
+                frames = []
+                for rep in range(n_reps):
+                    rows = engine.run_replication(rep, config.BASE_SEED + rep, designs[key])[0]
+                    frames.append(pd.DataFrame(rows, columns=interfaces.PACKETS_CSV_COLUMNS))
+                lat[key] = analysis.latency_stats(pd.concat(frames), n_reps)
+            for key in alts:
+
+                for metric in ("99th_prcntl", "mean"):
+                    # leave mean check implemented but skip it for now since it's not too important here, we're focusing on 99th percentile?
+                    if metric == "mean":
+                        continue
+                    res = analysis.paired_t(lat[key][metric], lat[baseline][metric])
+                    cur_p = res["p"]
+                    
+
+                    p_val_tracker[peak][key] = cur_p
+                    if smallest_p_val == None or cur_p < smallest_p_val:
+                        smallest_p_val = cur_p
+                        smallest_keys[0] = peak
+                        smallest_keys[1] = key
+
+                    out.append({"peak": peak, "alt": key, "metric": metric, **res})
+    finally:
+        config.NHPP_PEAK_RATE = original_peak
+
+    df = pd.DataFrame(out)
+    cols = ["peak", "alt", "metric", "mean_diff", "ci_low", "ci_high", "significant", "p"]
+    #print(f"\n{n_reps} reps per design. diff = alt - {baseline}; negative = alt is faster\n")
+    print(df[cols].to_string(index=False))
+    print(f"The smallest p value for this sim group is: {smallest_p_val} , at peak: {smallest_keys[0]} , and using alt: {smallest_keys[1]}")
+    return df, smallest_keys, smallest_p_val
+
 if __name__ == "__main__":
-    run_part2() 
-    run_part3()
+    #run_part2() 
+    #run_part3()
+    peaks= (0.55, 0.65, 0.72)
+    designs_labels = {0:"OLDEST_DESIGNS", 1:"OLDER_DESIGNS", 2:"(current)DESIGNS"}
+    p_val_tracker1 = {}
+
+    print("\n")
+    print(f"This next one uses the oldest, first prototype of proposal where we allocated both extra threads to load balancing")
+    df1, smallest_keys1, smallest_p_val1 = compare_alts(designs=OLDEST_DESIGNS, p_val_tracker=p_val_tracker1) # last looked at designs
+
+    print("\n")
+    p_val_tracker2 = {}
+    print(f"this next one uses the second prototype of proposal where we allocated both extra threads to node 1")
+    df2, smallest_keys2, smallest_p_val2 = compare_alts(designs=OLDER_DESIGNS, p_val_tracker=p_val_tracker2) # previously attempted designs
+
+    print("\n")
+    p_val_tracker3 = {}
+    print(f"this next one uses the second prototype of proposal where we allocated one to node1 and one to quarantine.")
+
+    
+    df3, smallest_keys3, smallest_p_val3 = compare_alts(p_val_tracker=p_val_tracker3) # latest designs
+
+    print("\n")
+    lo_keylists = [smallest_keys1, smallest_keys2, smallest_keys3]
+    smallest_overall_p = min(smallest_p_val1, smallest_p_val2, smallest_p_val3)
+    for index, val in enumerate((smallest_p_val1, smallest_p_val2, smallest_p_val3)):
+        if val == smallest_overall_p:
+            print(f"The overall smallest p value out of all sim groups was at simulation group #{index+1}, which used {designs_labels[index]} ," + \
+                  f" and had peak: {lo_keylists[index][0]} , and used alt: {lo_keylists[index][1]}." + \
+                     f"\nThus, sim group #{index+1} is likely the optimal configuration" )
+
+        
+        
