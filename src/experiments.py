@@ -18,12 +18,22 @@ import copy
 import csv
 
 # Part 3 designs: each adds 2 servers somewhere. TODO(group): pick 3 + your proposal.
-DESIGNS = {
+
+#this OLD_DESIGNS proposal was outperformed by the alts
+OLD_DESIGNS = {
     "baseline":   {},
-    "proposal":   {3: config.SERVERS[3] + 2},  #we are adding 2 to the load balancer        # TODO: your hypothesis
-    "alt_1":      {4: config.SERVERS[4] + 2}, # + 2 CPU threads at cluster A
-    "alt_2":      {5: config.SERVERS[5] + 2}, # + 2 GPU units at cluster B
-    "alt_3":      {2: config.SERVERS[2] + 1, 3: config.SERVERS[3] + 1} # + 1 dpi and + 1 load balancer
+    "proposal":   {3: config.SERVERS[3] + 2},          
+    "alt_1":      {4: config.SERVERS[4] + 2},
+    "alt_2":      {5: config.SERVERS[5] + 2},
+    "alt_3":      {2: config.SERVERS[2] + 1, 3: config.SERVERS[3] + 1},
+}
+
+DESIGNS = {
+    "baseline": {},
+    "proposal": {1: config.SERVERS[1] + 2},                           #assuming node 1 is the bottleneck so add 2 to node 1 (this works best and outperforms old one)
+    "alt_1":    {1: config.SERVERS[1] + 1, 6: config.SERVERS[6] + 1},  #add 1 to bottleneck  and 1 to  quarantine
+    "alt_2":    {1: config.SERVERS[1] + 1, 2: config.SERVERS[2] + 1}, # add 1 to bottleneck and 1 to DPI
+    "alt_3":    {3: config.SERVERS[3] + 2},                            # ORIGINAL hypothesis. add both to load control 
 }
 
 OVERWRITE_FILES_WITH_NEW_RUN = False
@@ -31,7 +41,11 @@ OVERWRITE_FILES_WITH_NEW_RUN = False
 csvpath1 = Path("output/packets.csv")
 csvpath2 = Path("output/node_stats.csv")
 
-def to_csv_and_print(overwrite, packetcsv_path:Path, nodecsv_path:Path, output_dict):
+def to_csv_and_print(overwrite, packetcsv_path:Path, nodecsv_path:Path, output_dict, n_reps=8):
+
+    
+    packetcsv_path.parent.mkdir(parents=True, exist_ok=True)
+    nodecsv_path.parent.mkdir(parents=True, exist_ok=True)
 
     if overwrite:
         if packetcsv_path.exists():
@@ -47,6 +61,7 @@ def to_csv_and_print(overwrite, packetcsv_path:Path, nodecsv_path:Path, output_d
         f2 = open(nodecsv_path, "w", newline="")
         packet_writer = csv.writer(f1)
         packet_writer.writerow(interfaces.PACKETS_CSV_COLUMNS)
+        #print("doing this\n\n\n\n\n")
         node_stat_writer = csv.writer(f2)
         node_stat_writer.writerow(interfaces.NODE_STATS_CSV_COLUMNS)
         
@@ -60,6 +75,8 @@ def to_csv_and_print(overwrite, packetcsv_path:Path, nodecsv_path:Path, output_d
             for node_stat_row in per_rep_output[1]:
                 node_stat_writer.writerow(node_stat_row)
 
+        f1.close()
+        f2.close()
 
     packets_dataframe = pd.read_csv(packetcsv_path)
 
@@ -67,16 +84,16 @@ def to_csv_and_print(overwrite, packetcsv_path:Path, nodecsv_path:Path, output_d
     node_stats_dataframe = pd.read_csv(nodecsv_path)
 
     #raise NotImplementedError
-    print("PART 2 stats:")
+    
     print()
-    throughput_series = analysis.throughput(packets_dataframe, config.RUN_LENGTH)
+    throughput_series = analysis.throughput(packets_dataframe, config.RUN_LENGTH, n_reps)
     print(f"throughput stats:\nrep  throughput\n{throughput_series.to_string(dtype=False)}")
 
     print(f"95% CI: {analysis.return_actual_interval( throughput_series.tolist() )}")
 
         
-    print()
-    latency_stats_df = analysis.latency_stats(packets_dataframe)
+    
+    latency_stats_df = analysis.latency_stats(packets_dataframe, n_reps)
     print(f"latency_stats:\n{latency_stats_df}")
     print(f"mean 95% CI: {analysis.return_actual_interval(latency_stats_df['mean'].to_list())}")
     print(f"99th percentile 95% CI: {analysis.return_actual_interval(latency_stats_df['99th_prcntl'].to_list())}")
@@ -95,7 +112,8 @@ def to_csv_and_print(overwrite, packetcsv_path:Path, nodecsv_path:Path, output_d
     print(f"L 95% CI: {analysis.return_actual_interval(littles_law_df['L'].to_list())}")
     print(f"lambda*W 95% CI: {analysis.return_actual_interval(littles_law_df['lambda*W'].to_list())}")
     print()
-
+    
+    
 
 
 # assuming reps are 0 based.
@@ -111,94 +129,40 @@ def run_part2():
         
         output_dict[rep] = engine.run_replication(rep, config.BASE_SEED + rep)#, None, None, None, None)
     
-    
-    if OVERWRITE_FILES_WITH_NEW_RUN:
-        if csvpath1.exists():
-            Path.unlink(csvpath1)
-            csvpath1.touch()
-
-        if csvpath2.exists():
-            Path.unlink(csvpath2)
-            csvpath2.touch()
-
-        print(output_dict)
-        f1 = open("output/packets.csv", "w", newline="")
-        f2 = open("output/node_stats.csv", "w", newline="")
-        packet_writer = csv.writer(f1)
-        packet_writer.writerow(interfaces.PACKETS_CSV_COLUMNS)
-        node_stat_writer = csv.writer(f2)
-        node_stat_writer.writerow(interfaces.NODE_STATS_CSV_COLUMNS)
-        
-
-        for per_rep_output in output_dict.values():
-
-            # first, write packet rows
-            for packet_row in per_rep_output[0]: # 0 is the index where packets_rows is
-                packet_writer.writerow(packet_row)
-
-            for node_stat_row in per_rep_output[1]:
-                node_stat_writer.writerow(node_stat_row)
-
-
-    packets_dataframe = pd.read_csv("output/packets.csv")
-
-
-    node_stats_dataframe = pd.read_csv("output/node_stats.csv")
-
-    #raise NotImplementedError
+    """overwrite=False is set by the OVERWRITE_FILES_WITH_NEW_RUN constant"""
     print("PART 2 stats:")
     print()
-    throughput_series = analysis.throughput(packets_dataframe, config.RUN_LENGTH)
-    print(f"throughput stats:\nrep  throughput\n{throughput_series.to_string(dtype=False)}")
+    to_csv_and_print(OVERWRITE_FILES_WITH_NEW_RUN, csvpath1, csvpath2, output_dict)
     
-    print(f"95% CI: {analysis.return_actual_interval( throughput_series.tolist() )}")
-
-        
-    print()
-    latency_stats_df = analysis.latency_stats(packets_dataframe)
-    print(f"latency_stats:\n{latency_stats_df}")
-    print(f"mean 95% CI: {analysis.return_actual_interval(latency_stats_df['mean'].to_list())}")
-    print(f"99th percentile 95% CI: {analysis.return_actual_interval(latency_stats_df['99th_prcntl'].to_list())}")
-    print()
-    avg_node_util_df = analysis.avg_node_util(node_stats_dataframe)
-    print(f"avg_node_util:\n{avg_node_util_df}")
-    print(f"avg_util 95% CI: {analysis.return_actual_interval(avg_node_util_df['avg_util'].to_list())}")
-    print()
-
-
-    print(f"avg_queue_length_and_block_prob:\n{analysis.avg_queue_length_and_block_prob(node_stats_dataframe)}")
-    print("no CI for one value")
-    print()
-    littles_law_df = analysis.littles_law_table(node_stats_dataframe)
-    print(f"littles_law_table showing averages per node:\n{littles_law_df}")
-    print(f"L 95% CI: {analysis.return_actual_interval(littles_law_df['L'].to_list())}")
-    print(f"lambda*W 95% CI: {analysis.return_actual_interval(littles_law_df['lambda*W'].to_list())}")
-    print()
-
 def run_part3():
     """TODO(C): each design, SAME seeds per rep (CRN) -> paired t-tests vs proposal."""
-    
-    #rep = 0
-    proposal_output_dict = {0.55 : {0: None, 1:None, 2:None,3:None,4:None}, 0.65: {0: None, 1:None, 2:None,3:None,4:None}, 0.72 :{0: None, 1:None, 2:None,3:None,4:None}}
-    alt1_output_dict = copy.deepcopy(proposal_output_dict)
-    alt2_output_dict = copy.deepcopy(proposal_output_dict)
-    alt3_output_dict = copy.deepcopy(proposal_output_dict)
-    
-    for peak in (0.55, 0.65, 0.72):
-        # keep same seed
+
+    designs = {"proposal": "proposal", "alt1": "alt_1", "alt2": "alt_2", "alt3": "alt_3"}
+    peaks = (0.55, 0.65, 0.72)
+    original_peak = config.NHPP_PEAK_RATE
+    output_dict = {name: {p: {} for p in peaks} for name in designs}
+
+    print("PART 3 stats:")
+    for peak in peaks:
         config.NHPP_PEAK_RATE = peak
-        for rep in range(0,5):
-            proposal_output_dict[peak][rep] = engine.run_replication(rep, config.BASE_SEED, DESIGNS["proposal"])#, None, None, None, None)
-            alt1_output_dict[peak][rep] = engine.run_replication(rep, config.BASE_SEED, DESIGNS["alt_1"])#, None, None, None, None)
-            alt2_output_dict[peak][rep] = engine.run_replication(rep, config.BASE_SEED, DESIGNS["alt_2"])
-            alt3_output_dict[peak][rep] = engine.run_replication(rep, config.BASE_SEED, DESIGNS["alt_3"])
+        for rep in range(5):
+            seed = config.BASE_SEED + rep     #since it's CRN we want to keep the same seed across different designs
+            for name, key in designs.items():
+                #output_dict[name][peak][rep] = engine.run_replication(rep, seed, OLD_DESIGNS[key]) # kept for testing and writing on the report
 
-            
+                output_dict[name][peak][rep] = engine.run_replication(rep, seed, DESIGNS[key])
 
-    NHPP_PEAK_RATE = 0.65 # revert back to what it was initially
-    return None
+    for name in designs:
+        for peak in peaks:
 
+            folder = Path("output/pt3")/name/str(peak)
+            print(f"-----{name} at peak {peak} -----")
+            to_csv_and_print(True, folder/"packets.csv",folder/"node_stats.csv",
+                             output_dict[name][peak], n_reps=5)
+            print("\n\n")
 
+    config.NHPP_PEAK_RATE = original_peak
+    return output_dict
 
 if __name__ == "__main__":
     #run_part2()

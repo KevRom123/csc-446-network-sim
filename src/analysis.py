@@ -53,11 +53,11 @@ def return_actual_interval(values):
     sample_mean, half_width = ci95(values)
     return (sample_mean - half_width, sample_mean + half_width)
 
-def throughput(packets: pd.DataFrame, run_length: float) -> pd.Series:
+def throughput(packets: pd.DataFrame, run_length: float, n_reps) -> pd.Series:
     """Completed packets per ms, one value per rep. TODO(C)."""
     lo_throughput = []
     # len(packets_rows) / run_length = throughput
-    for rep_num in range(0, 8):
+    for rep_num in range(0, n_reps):
         #data["rep"].append(rep_num)
         #lo_packets_for_this_rep = packets.loc[packets['rep'] == rep_num, 'latency'].tolist()
         base_packets_df = packets.loc[packets['rep'] == rep_num]
@@ -68,12 +68,12 @@ def throughput(packets: pd.DataFrame, run_length: float) -> pd.Series:
     return pd.Series(lo_throughput)
     
 
-def latency_stats(packets: pd.DataFrame) -> pd.DataFrame:
+def latency_stats(packets: pd.DataFrame, n_reps) -> pd.DataFrame:
     """Per rep: mean latency and 99th percentile. TODO(C)."""
     data = {"rep": [],
             "mean": [],
             "99th_prcntl": []}
-    for rep_num in range(0, 8):
+    for rep_num in range(0, n_reps):
         data["rep"].append(rep_num)
         #lo_packets_for_this_rep = packets.loc[packets['rep'] == rep_num, 'latency'].tolist()
         base_packets_df = packets.loc[packets['rep'] == rep_num, 'latency']
