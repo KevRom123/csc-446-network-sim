@@ -61,40 +61,40 @@ def to_csv_and_print(overwrite, packetcsv_path:Path, nodecsv_path:Path, output_d
                 node_stat_writer.writerow(node_stat_row)
 
 
-        packets_dataframe = pd.read_csv(packetcsv_path)
+    packets_dataframe = pd.read_csv(packetcsv_path)
 
 
-        node_stats_dataframe = pd.read_csv(nodecsv_path)
+    node_stats_dataframe = pd.read_csv(nodecsv_path)
 
-        #raise NotImplementedError
-        print("PART 2 stats:")
-        print()
-        throughput_series = analysis.throughput(packets_dataframe, config.RUN_LENGTH)
-        print(f"throughput stats:\nrep  throughput\n{throughput_series.to_string(dtype=False)}")
+    #raise NotImplementedError
+    print("PART 2 stats:")
+    print()
+    throughput_series = analysis.throughput(packets_dataframe, config.RUN_LENGTH)
+    print(f"throughput stats:\nrep  throughput\n{throughput_series.to_string(dtype=False)}")
 
-        print(f"95% CI: {analysis.return_actual_interval( throughput_series.tolist() )}")
+    print(f"95% CI: {analysis.return_actual_interval( throughput_series.tolist() )}")
 
-            
-        print()
-        latency_stats_df = analysis.latency_stats(packets_dataframe)
-        print(f"latency_stats:\n{latency_stats_df}")
-        print(f"mean 95% CI: {analysis.return_actual_interval(latency_stats_df['mean'].to_list())}")
-        print(f"99th percentile 95% CI: {analysis.return_actual_interval(latency_stats_df['99th_prcntl'].to_list())}")
-        print()
-        avg_node_util_df = analysis.avg_node_util(node_stats_dataframe)
-        print(f"avg_node_util:\n{avg_node_util_df}")
-        print(f"avg_util 95% CI: {analysis.return_actual_interval(avg_node_util_df['avg_util'].to_list())}")
-        print()
+        
+    print()
+    latency_stats_df = analysis.latency_stats(packets_dataframe)
+    print(f"latency_stats:\n{latency_stats_df}")
+    print(f"mean 95% CI: {analysis.return_actual_interval(latency_stats_df['mean'].to_list())}")
+    print(f"99th percentile 95% CI: {analysis.return_actual_interval(latency_stats_df['99th_prcntl'].to_list())}")
+    print()
+    avg_node_util_df = analysis.avg_node_util(node_stats_dataframe)
+    print(f"avg_node_util:\n{avg_node_util_df}")
+    print(f"avg_util 95% CI: {analysis.return_actual_interval(avg_node_util_df['avg_util'].to_list())}")
+    print()
 
 
-        print(f"avg_queue_length_and_block_prob:\n{analysis.avg_queue_length_and_block_prob(node_stats_dataframe)}")
-        print("no CI for one value")
-        print()
-        littles_law_df = analysis.littles_law_table(node_stats_dataframe)
-        print(f"littles_law_table showing averages per node:\n{littles_law_df}")
-        print(f"L 95% CI: {analysis.return_actual_interval(littles_law_df['L'].to_list())}")
-        print(f"lambda*W 95% CI: {analysis.return_actual_interval(littles_law_df['lambda*W'].to_list())}")
-        print()
+    print(f"avg_queue_length_and_block_prob:\n{analysis.avg_queue_length_and_block_prob(node_stats_dataframe)}")
+    print("no CI for one value")
+    print()
+    littles_law_df = analysis.littles_law_table(node_stats_dataframe)
+    print(f"littles_law_table showing averages per node:\n{littles_law_df}")
+    print(f"L 95% CI: {analysis.return_actual_interval(littles_law_df['L'].to_list())}")
+    print(f"lambda*W 95% CI: {analysis.return_actual_interval(littles_law_df['lambda*W'].to_list())}")
+    print()
 
 
 
