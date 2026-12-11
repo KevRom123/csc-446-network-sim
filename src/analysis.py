@@ -41,20 +41,31 @@ def ci95(values) -> tuple[float, float]:
     crit_val = stats.t.ppf(1-alpha / 2, df)
 
     sample_mean = sum(values) / n
-    sample_std_dev = np.std(values)
+    sample_std_dev = np.std(values, ddof=1)
 
     standard_error = sample_std_dev / (n ** 0.5)
 
     half_width = crit_val * standard_error
 
-    return (sample_mean, half_width)
+    return (float(sample_mean),float( half_width))
 
+def return_actual_interval(values):
+    sample_mean, half_width = ci95(values)
+    return (sample_mean - half_width, sample_mean + half_width)
 
 def throughput(packets: pd.DataFrame, run_length: float) -> pd.Series:
     """Completed packets per ms, one value per rep. TODO(C)."""
-    
+    lo_throughput = []
     # len(packets_rows) / run_length = throughput
-    return len(packets)/run_length
+    for rep_num in range(0, 8):
+        #data["rep"].append(rep_num)
+        #lo_packets_for_this_rep = packets.loc[packets['rep'] == rep_num, 'latency'].tolist()
+        base_packets_df = packets.loc[packets['rep'] == rep_num]
+        cur_run_throughput = len(base_packets_df)/run_length
+        lo_throughput.append(cur_run_throughput)
+        n = len(base_packets_df)
+
+    return pd.Series(lo_throughput)
     
 
 def latency_stats(packets: pd.DataFrame) -> pd.DataFrame:
@@ -85,13 +96,13 @@ def latency_stats(packets: pd.DataFrame) -> pd.DataFrame:
 
 def avg_node_util(node_stats: pd.DataFrame) -> pd.DataFrame:
     """per node utilization"""
-    data = {"node": [],
-            "avg_util": []}
+    data = {'node': [],
+            'avg_util': []}
     for node_num in range(1, 8):
         base_df = node_stats.loc[node_stats['node'] == node_num, 'utilization']#.tolist()
         cur_avg = base_df.mean() #sum(lo_util_for_this_node) / len(lo_util_for_this_node)
-        data["node"].append(node_num)
-        data["avg_util"].append(cur_avg)
+        data['node'].append(node_num)
+        data['avg_util'].append(cur_avg)
     avg_df = pd.DataFrame(data)
     return avg_df
 
@@ -140,4 +151,5 @@ def paired_t(design_a, design_b) -> dict:
     Differences d_r = a_r - b_r -> CI on mean difference.
     If CI excludes 0 -> designs differ. TODO(C).
     """
+
     raise NotImplementedError
