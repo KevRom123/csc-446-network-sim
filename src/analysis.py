@@ -8,7 +8,6 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 from src.interfaces import PACKETS_CSV_COLUMNS, NODE_STATS_CSV_COLUMNS
-import warnings
 
 # fake CSVs are no longer needed
 """
