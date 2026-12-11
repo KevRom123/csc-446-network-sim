@@ -132,7 +132,7 @@ def run_part2():
     """overwrite=False is set by the OVERWRITE_FILES_WITH_NEW_RUN constant"""
     print("PART 2 stats:")
     print()
-    to_csv_and_print(OVERWRITE_FILES_WITH_NEW_RUN, csvpath1, csvpath2, output_dict)
+    to_csv_and_print(True, csvpath1, csvpath2, output_dict)
     
 def run_part3():
     """TODO(C): each design, SAME seeds per rep (CRN) -> paired t-tests vs proposal."""
@@ -165,5 +165,5 @@ def run_part3():
     return output_dict
 
 if __name__ == "__main__":
-    #run_part2()
+    run_part2() 
     run_part3()
