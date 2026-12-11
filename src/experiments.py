@@ -1,6 +1,6 @@
 """
 experiments.py  —  runs everything. Entry point.
-Owner: C
+Owner: C (Matthew)
 
 Usage (from repo root):
     python -m src.experiments
@@ -85,7 +85,9 @@ def run_part2():
     print(f"avg_node_util:\n{analysis.avg_node_util(node_stats_dataframe)}")
     print()
     print(f"avg_queue_length_and_block_prob:\n{analysis.avg_queue_length_and_block_prob(node_stats_dataframe)}")
-        
+    print()
+    print(f"littles_law_table showing averages per node:\n{analysis.littles_law_table(node_stats_dataframe)}")
+          
 
 def run_part3():
     """TODO(C): each design, SAME seeds per rep (CRN) -> paired t-tests vs proposal."""

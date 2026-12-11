@@ -1,6 +1,6 @@
 """
 analysis.py  —  turn output CSVs into the Part 2 / Part 3 results.
-Owner: C
+Owner: C (Matthew)
 
 Use make_fake_csvs() on Day 1 to build and test everything before real data exists.
 """
@@ -64,7 +64,8 @@ def latency_stats(packets: pd.DataFrame) -> pd.DataFrame:
             "99th_prcntl": []}
     for rep_num in range(0, 8):
         data["rep"].append(rep_num)
-        lo_packets_for_this_rep = packets.loc[packets['rep'] == rep_num, 'latency'].tolist()
+        #lo_packets_for_this_rep = packets.loc[packets['rep'] == rep_num, 'latency'].tolist()
+        base_packets_df = packets.loc[packets['rep'] == rep_num, 'latency']
         
         #mean_latency = packets[packets['rep'] == rep_num]['latency'].mean()
         #print(f"mean_latency={mean_latency}")
@@ -75,8 +76,8 @@ def latency_stats(packets: pd.DataFrame) -> pd.DataFrame:
         if r > n - 1:
             raise ValueError("r is too big and this will cause a problem with indexing the 99th percentile")
         """
-        mean_latency = sum(lo_packets_for_this_rep) / len(lo_packets_for_this_rep)
-        percentile_latency = np.percentile(lo_packets_for_this_rep, 0.99) #lo_packets_for_this_rep.quantile(0.99)
+        mean_latency = base_packets_df.mean() #sum(lo_packets_for_this_rep) / len(lo_packets_for_this_rep)
+        percentile_latency = base_packets_df.quantile(0.99)#np.percentile(lo_packets_for_this_rep, 0.99) #lo_packets_for_this_rep.quantile(0.99)
         data["mean"].append(mean_latency)
         data["99th_prcntl"].append(percentile_latency)
     latency_df = pd.DataFrame(data)
@@ -87,8 +88,8 @@ def avg_node_util(node_stats: pd.DataFrame) -> pd.DataFrame:
     data = {"node": [],
             "avg_util": []}
     for node_num in range(1, 8):
-        lo_util_for_this_node = node_stats.loc[node_stats['node'] == node_num, 'utilization'].tolist()
-        cur_avg = sum(lo_util_for_this_node) / len(lo_util_for_this_node)
+        base_df = node_stats.loc[node_stats['node'] == node_num, 'utilization']#.tolist()
+        cur_avg = base_df.mean() #sum(lo_util_for_this_node) / len(lo_util_for_this_node)
         data["node"].append(node_num)
         data["avg_util"].append(cur_avg)
     avg_df = pd.DataFrame(data)
@@ -101,10 +102,10 @@ def avg_queue_length_and_block_prob(node_stats: pd.DataFrame) -> pd.DataFrame:
             "avg_block_prob" : []}
     node_num = 3#for node_num in range(3, 4):
 
-    lo_lq_for_this_node = node_stats.loc[node_stats['node'] == node_num, 'Lq'].tolist()
-    lo_block_prob_for_this_node = node_stats.loc[node_stats['node'] == node_num, 'block_prob'].tolist()
-    cur_avg_lq = sum(lo_lq_for_this_node) / len(lo_lq_for_this_node)
-    cur_avg_bp = sum(lo_block_prob_for_this_node) / len(lo_block_prob_for_this_node)
+    base_lq_df = node_stats.loc[node_stats['node'] == node_num, 'Lq'] # .tolist()
+    base_bp_df = node_stats.loc[node_stats['node'] == node_num, 'block_prob']#.tolist()
+    cur_avg_lq = base_lq_df.mean()#sum(lo_lq_for_this_node) / len(lo_lq_for_this_node)
+    cur_avg_bp = base_bp_df.mean()#sum(lo_block_prob_for_this_node) / len(lo_block_prob_for_this_node)
     #data["node"].append(node_num)
     data["avg_lq"].append(cur_avg_lq)
     data["avg_block_prob"].append(cur_avg_bp)
@@ -113,7 +114,24 @@ def avg_queue_length_and_block_prob(node_stats: pd.DataFrame) -> pd.DataFrame:
 
 def littles_law_table(node_stats: pd.DataFrame) -> pd.DataFrame:
     """Per node: L vs lambda*W, with CIs. TODO(C). Discuss Node 2 in the report."""
-    raise NotImplementedError
+    data = {"node": [],
+            "L": [],
+            "lambda*W": [] }
+    
+    for node_num in range(1, 8):
+        base_L_df = node_stats.loc[node_stats['node'] == node_num, 'L']
+        cur_avg_L = base_L_df.mean()
+        data['L'].append(cur_avg_L)
+        node_stats['lambda*W']=node_stats['lambda']*node_stats['W']
+        #cur_avg_lambda_times_W = node_stats['result'].mean()
+
+        #data['lambda*W'].append(cur_avg_lambda_times_W)
+        
+        #data["node"].append(node_num)
+        littles_law_df = node_stats.groupby('node')[['L','lambda*W']].mean()
+
+    
+    return littles_law_df
 
 
 def paired_t(design_a, design_b) -> dict:
