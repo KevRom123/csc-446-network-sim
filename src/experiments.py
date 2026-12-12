@@ -132,6 +132,8 @@ def to_csv_and_print(overwrite, packetcsv_path:Path, nodecsv_path:Path, output_d
     print(f"lambda*W with 95% CI per node:\n{analysis.node_metric_ci(littles_law_df, 'lambda*W')}")
     print()
 
+    print(f"blocked_frac per node (backpressure):\n{analysis.node_metric_ci(node_stats_dataframe, 'blocked_frac')}")
+
 def run_part2():
     """TODO(C): 8 reps of baseline each with different seeds -> write output/packets.csv + output/node_stats.csv."""
 
@@ -214,4 +216,4 @@ if __name__ == "__main__":
     #compare_alts(designs=SECOND_NEWEST_DESIGNS)
     compare_alts(designs=DESIGNS)
 
-    compare_alts(baseline="baseline", alts=("proposal")) # to show how the unmodified config is outperformed by the final proposal
+    compare_alts(baseline="baseline", alts=("proposal",)) # to show how the unmodified config is outperformed by the final proposal
