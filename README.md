@@ -11,7 +11,7 @@ Discrete-event simulation of a 7-node packet processing network, built from scra
 | All | `config.py`, `interfaces.py` (change only after telling the group) |
 
 ## AI use
-Our group used AI tools (e.g., Claude) to help with writing code, planning the project, and organizing the repo and README. All results in this project come from running our simulation, not from AI.
+Our group used AI tools (e.g., Claude) to help with writing code, planning the project, creating the report, and organizing the repo and README. However, ALL results in this project come from running our simulation, and are not from AI.
 
 On Windows, use `py` instead of `python` in all commands below.
 
@@ -139,3 +139,44 @@ python -m src.warmup 15
 - `plot_welch()`: saves `output/welch.png` (like notes Fig. 8.5)
 
 **Result:** at the modest rate the curve goes flat within ~2.5 s. We kept `WARMUP = 15 s` as a safe margin. The later rise (31–47 s) is the peak itself, not start-up bias.
+
+## Part C — Experiments & analysis (Matthew)
+
+### analysis.py
+**Goal:** turn the output CSVs into the numbers the spec asks for: throughput, latency, utilization, Node 3 queueing and blocking, Little's Law, and the design comparison.
+
+**Why:** one replication is one random sample. To say anything about the network we need several independent replications and a confidence interval across them, and for Part 3 we need a test that says whether one design is really better than another or just got lucky.
+
+**How it fits with the rest:** it reads `packets.csv` and `node_stats.csv`, whose columns are defined in `interfaces.py` and written by A's `engine.py`. It was first built against fake CSVs in the same format, before the engine existed (that generator is now commented out). It does no simulating itself. `experiments.py` calls it.
+
+**How:**
+- `ci95(values)`: mean and half-width of the 95% t-interval across replications (n − 1 degrees of freedom). `return_actual_interval` gives the same thing as (low, high)
+- `throughput(packets, run_length, n_reps)`: completed packets per ms, one value per replication (packet rows ÷ 48,000 ms)
+- `latency_stats(packets, n_reps)`: per replication, the mean latency and the 99th percentile latency. The CI is then taken across the replications' values
+- `avg_node_util(node_stats)`: mean utilization per node
+- `node_metric_ci(node_stats, column)`: per node, the mean and 95% CI of any column across replications. Used for utilization, Node 3's `Lq` and `block_prob`, `blocked_frac`, `L` and λW
+- `avg_queue_length_and_block_prob(node_stats)`: Node 3 only, mean `Lq` and mean blocking probability
+- `littles_law_table(node_stats)`: mean L next to mean λW for each node
+- `paired_t(design_a, design_b)`: the CRN comparison. For each replication, d = a − b, then a t-interval on the mean of d, plus t and p from a paired t-test. A negative mean difference means design A has lower latency. `significant` is true when the CI for the mean difference excludes 0
+
+### experiments.py
+**Goal:** run everything and print the results. This is the entry point.
+
+**Why:** Part 2 needs the baseline network measured with confidence intervals. Part 3 needs a fair comparison of ways to add two servers. A fair comparison means every design sees the same random numbers, otherwise the difference between designs is mixed up with random noise.
+
+**How it fits with the rest:** it calls `engine.run_replication` (A) for every run, which uses the per-node streams and NHPP arrivals from B, then hands the output to `analysis.py`. Every setting (seeds, run length, peak rate) comes from `config.py`.
+
+**How:**
+- `run_part2()`: 8 baseline replications, replication `r` using seed `BASE_SEED + r`. Writes `output/packets.csv` and `output/node_stats.csv`, then prints throughput, mean and 99th percentile latency, utilization, Node 3 `Lq` and blocking probability, `blocked_frac`, and the Little's Law check (max relative error per node, and L vs. λW), all with 95% CIs across replications
+- `DESIGNS`: the baseline plus four designs that each add 2 servers:
+  - proposal: +1 at Node 1 and +1 at Node 6
+  - alt_1: +2 at Node 1
+  - alt_2: +1 at Node 1 and +1 at Node 2
+  - alt_3: +2 at Node 6
+  
+  Earlier candidate sets (for example +2 at Node 3) are kept in the file for reference. They were outperformed
+- `run_part3()`: for each peak rate (0.55, 0.65, 0.72 pkt/ms), runs every design for the same 8 seeds (common random numbers), writes each design's CSVs to `output/pt3/<design>/<peak>/`, and prints the same statistics as Part 2. It restores `NHPP_PEAK_RATE` afterwards
+- `compare_alts(...)`: reruns the designs under CRN and uses `paired_t` to compare each alternative against the proposal on 99th percentile latency, at each peak rate. Prints the mean difference, CI, p and whether it's significant. `diff = alt − proposal`, so negative means the alternative is faster. Calling it with `baseline="baseline", alts=("proposal",)` compares the unmodified network against the final proposal
+- `OVERWRITE_FILES_WITH_NEW_RUN`: when True, the CSVs are rewritten on every run. Set it to False to reread the CSVs that are already in `output/`
+
+**Run:** `python -m src.experiments` does Part 2, then Part 3, then both comparisons. Expect it to take a while, since Part 3 runs 4 designs × 3 peak rates × 8 replications, and `compare_alts` simulates them again.
