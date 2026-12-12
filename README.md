@@ -16,6 +16,7 @@ Our group used AI tools (e.g., Claude) to help with writing code, planning the p
 On Windows, use `py` instead of `python` in all commands below.
 
 ## Setup
+Requires Python 3.10 or newer.
 ```bash
 python -m pip install -r requirements.txt
 ```
@@ -25,7 +26,7 @@ From the repo root:
 ```bash
 python -m src.experiments
 ```
-Results go to `output/` (not committed).
+Takes a few minutes, since Part 3 runs many replications. Results go to `output/` (not committed)
 
 ## Tests
 ```bash
