@@ -5,9 +5,9 @@ Discrete-event simulation of a 7-node packet processing network, built from scra
 ## Team & ownership
 | Person | Files |
 |---|---|
-| A — Ethan | `engine.py`, `nodes.py` |
-| B — Kevin | `distributions.py`, `arrivals.py`, `warmup.py` |
-| C — Matthew | `analysis.py`, `experiments.py` |
+| A — Ethan Swain V00961594 | `engine.py`, `nodes.py` |
+| B — Kevin Romanin V00931359 | `distributions.py`, `arrivals.py`, `warmup.py` |
+| C — Matthew Ritonja V01038828 | `analysis.py`, `experiments.py` |
 | All | `config.py`, `interfaces.py` (change only after telling the group) |
 
 ## AI use
